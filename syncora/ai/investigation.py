@@ -13,6 +13,7 @@
         data fix      -> fixes.apply(): change + re-run nightly jobs + verify;
                          if verified, the ticket is Resolved and the reply is sent
         platform bug  -> engineering bug report + reply; the ticket stays open until engineering ships a fix
+        then (if resolved or escalated) knowledge.py writes the RCA report, runbook and KB article
     reject(investigation_id, approver, reason)
 
 The agents run one after another, orchestrated by this plain code (no agent decides which agent
@@ -26,7 +27,7 @@ from agents import Runner
 from agents.items import ToolCallItem, ToolCallOutputItem
 from agents.models import get_default_model
 
-from syncora import config, fixes, tickets
+from syncora import config, fixes, knowledge, tickets
 from syncora.ai import roles
 from syncora.db import connect
 
@@ -202,30 +203,46 @@ def approve(investigation_id: int, approver: str, customer_reply: str | None = N
     decided = dict(decided_by=approver, decided_at=_now())
 
     if fix_id == "ESCALATE_TO_ENGINEERING":
-        path = fixes.write_bug_report(tickets.get_ticket(ticket_id), root_cause, inv["findings"],
-                                      proposal["bug_report"], approver)
+        path = knowledge.write_bug_report(tickets.get_ticket(ticket_id), root_cause, inv["findings"],
+                                          proposal["bug_report"], approver)
         shown = path.relative_to(config.ROOT) if path.is_relative_to(config.ROOT) else path
         tickets.add_note(ticket_id, f"Platform bug escalated to engineering. Bug report: {shown}", author=approver)
         tickets.reply(ticket_id, reply, author=approver)
         result = {"ok": True, "detail": f"Bug report written: {shown}", "bug_report": str(shown)}
-        _save(investigation_id, status="ESCALATED", verification=json.dumps(result), **decided)
-        return result
-
-    if fix_id == "NO_FIX_NEEDED":
-        result = {"ok": True, "detail": "No data change needed."}
+        status = "ESCALATED"
     else:
-        result = fixes.apply(fix_id, params, approved_by=approver)
+        if fix_id == "NO_FIX_NEEDED":
+            result = {"ok": True, "detail": "No data change needed."}
+        else:
+            result = fixes.apply(fix_id, params, approved_by=approver)
+        if result["ok"]:
+            tickets.change_status(
+                ticket_id, "Resolved", reply_text=reply, root_cause_type=root_cause["root_cause_type"],
+                author=approver,
+                resolution_note=f"{root_cause['root_cause']} Fix {fix_id}: {inv['fix_preview']} "
+                                f"Verified: {result['detail']}")
+            status = "RESOLVED"
+        else:
+            tickets.add_note(ticket_id, f"Fix {fix_id} was applied but verification FAILED: {result['detail']} "
+                             f"The customer reply was NOT sent.", author="System")
+            status = "VERIFY_FAILED"
+    _save(investigation_id, status=status, verification=json.dumps(result), **decided)
 
-    if result["ok"]:
-        tickets.change_status(
-            ticket_id, "Resolved", reply_text=reply, root_cause_type=root_cause["root_cause_type"], author=approver,
-            resolution_note=f"{root_cause['root_cause']} Fix {fix_id}: {inv['fix_preview']} Verified: {result['detail']}")
-        _save(investigation_id, status="RESOLVED", verification=json.dumps(result), **decided)
-    else:
-        tickets.add_note(ticket_id, f"Fix {fix_id} was applied but verification FAILED: {result['detail']} "
-                         f"The customer reply was NOT sent.", author="System")
-        _save(investigation_id, status="VERIFY_FAILED", verification=json.dumps(result), **decided)
+    if status in ("RESOLVED", "ESCALATED"):   # only approved AND successful work becomes knowledge
+        result["docs"] = _write_docs(investigation_id, ticket_id)
     return result
+
+
+def _write_docs(investigation_id: int, ticket_id: str) -> dict:
+    """RCA report + runbook + KB article. A documentation problem must never undo the fix, so it is caught."""
+    try:
+        docs = knowledge.document_investigation(get_investigation(investigation_id))
+        tickets.add_note(ticket_id, "Documentation written: " + ", ".join(f"{k} {v}" for k, v in docs.items()),
+                         author="System")
+        return docs
+    except Exception as e:
+        tickets.add_note(ticket_id, f"Writing documentation failed: {e}", author="System")
+        return {"error": str(e)}
 
 
 def reject(investigation_id: int, approver: str, reason: str) -> None:

@@ -18,6 +18,8 @@ ARCHIVE_DIR = INBOUND_DIR / "archive"          # processed files are moved here
 OUTBOUND_DIR = ROOT / "data" / "outbound"      # files we send to the customer's ERP
 SAP_OUTBOX_DIR = ROOT / "data" / "sap_outbox"  # simulation only: files the customer's SAP has NOT sent yet
 BUG_REPORT_DIR = ROOT / "docs" / "bug_reports"  # engineering bug reports written after an approved escalation
+RCA_DIR = ROOT / "docs" / "rca"                # RCA reports written after an approved investigation
+RUNBOOK_DIR = ROOT / "docs" / "runbooks"       # one runbook per kind of problem, updated on every recurrence
 
 # ---------------------------------------------------------------- simulated clock
 # Syncora runs on a fixed "business date" so demos, tests and docs always

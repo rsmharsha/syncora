@@ -35,3 +35,6 @@ Built phase by phase. A full README with screenshots comes in the final phase.
   a human approves, then plain Python applies the fix, re-runs the jobs and verifies - or writes an engineering bug report  
   Needs `OPENAI_API_KEY` in `.env` (copy `.env.example`). Run:
   `python scripts/investigate.py run TCK-1004`, then `approve <n> --by "Your Name"` or `reject <n> --by "Your Name" --reason "..."`
+- [x] Phase 9 - Auto-documentation when a fix is approved: RCA report (`docs/rca/`), a runbook per kind of problem
+  created or updated with each recurrence (`docs/runbooks/`), and a KB article so the next investigation finds it  
+  Re-write the documents for an approved investigation: `python -m syncora.knowledge <investigation number>`

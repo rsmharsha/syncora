@@ -79,6 +79,8 @@ def main() -> None:
         if "change" in result:
             print(f"Change applied: {result['change']}")
             print("Nightly re-run:", result["nightly"])
+        for doc, where in result.get("docs", {}).items():
+            print(f"Documentation  {doc:<11} {where}")
     else:
         if not args.reason:
             parser.error("--reason is required to reject")

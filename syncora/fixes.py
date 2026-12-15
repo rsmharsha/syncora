@@ -5,14 +5,13 @@ The Resolver agent picks a fix_id and its parameters. Then:
     -- a human approves --
     apply(fix_id, params, approved_by) re-validate, change the data (with an audit trail),
                                        re-run the nightly jobs, verify with the shared health checks
-For a platform bug there is no data fix: write_bug_report() writes an engineering bug report.
+For a platform bug there is no data fix: knowledge.write_bug_report() writes an engineering bug report.
 
 Keeping fixes in a small fixed catalogue (instead of letting the AI write SQL) means every
 possible change is known in advance, reviewed in code and testable.
 """
 from dataclasses import dataclass
-from datetime import date, datetime
-from pathlib import Path
+from datetime import date
 from typing import Callable
 
 import pandas as pd
@@ -286,52 +285,3 @@ def apply(fix_id: str, params: dict, approved_by: str) -> dict:
     ok, detail = fix.verify(p)
     return {"ok": ok, "change": change, "detail": detail, "nightly": nightly,
             "health": health.run_all().to_dict("records")}
-
-
-# ================================================================== platform bug -> engineering
-
-def write_bug_report(ticket: dict, root_cause: dict, findings: dict, bug: dict, approved_by: str) -> Path:
-    """Markdown bug report for engineering, built from the AI's analysis after human approval."""
-    config.BUG_REPORT_DIR.mkdir(parents=True, exist_ok=True)
-    path = config.BUG_REPORT_DIR / f"BUG-{ticket['ticket_id']}.md"
-    steps = "\n".join(f"{i}. {s}" for i, s in enumerate(bug["steps_to_reproduce"], 1))
-    evidence = "\n".join(f"- {e}" for e in root_cause["evidence"])
-    sources = "\n".join(f"- `{e['source']}`: {e['finding']}" for e in findings["evidence"])
-    path.write_text(f"""# BUG-{ticket['ticket_id']}: {bug['title']}
-
-| | |
-|---|---|
-| Raised from | {ticket['ticket_id']} - {ticket['subject']} |
-| Customer | {ticket['customer']} |
-| Severity | {ticket['priority']} |
-| Feature | {ticket['feature'] or '-'} |
-| Written | {datetime.now():%Y-%m-%d %H:%M} (approved by {approved_by}) |
-
-## Summary
-{root_cause['root_cause']}
-
-## Why this is a platform bug
-{root_cause['type_reasoning']}
-
-## Steps to reproduce
-{steps}
-
-## Expected
-{bug['expected']}
-
-## Actual
-{bug['actual']}
-
-## Evidence
-{evidence}
-
-### Investigation trail
-{sources}
-
-## Suggested fix
-{bug['suggested_fix']}
-
-## Workaround
-{bug['workaround']}
-""", encoding="utf-8")
-    return path

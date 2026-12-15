@@ -83,6 +83,8 @@ def main(run_nightly: bool = True) -> None:
         conn.close()
     from syncora.sample_tickets import load_history   # imported here: needs the DB to exist
     print(f"  {'tickets':<18} {len(load_history()):>7,} rows (sample history)")
+    from syncora.knowledge import index_all_runbooks
+    print(f"  {'kb_articles':<18} {index_all_runbooks():>7,} runbooks from docs/runbooks re-indexed")
     reset_runtime_folders()
 
     if run_nightly:
