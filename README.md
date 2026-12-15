@@ -11,6 +11,7 @@ python -m venv .venv
 .venv\Scripts\activate          # Windows  (macOS/Linux: source .venv/bin/activate)
 pip install -r requirements.txt
 python scripts/setup_db.py      # builds db/syncora.db from data/seed
+pytest                          # runs the key tests
 ```
 
 ## Project status
@@ -18,3 +19,5 @@ python scripts/setup_db.py      # builds db/syncora.db from data/seed
 Built phase by phase. A full README with screenshots comes in the final phase.
 
 - [x] Phase 1 - Data model and seed data
+- [x] Phase 2 - Inventory planning (forecast, safety stock, multi-echelon suggested orders)  
+  Run: `python -m syncora.inventory`

@@ -1,0 +1,19 @@
+"""Shared test fixtures.
+
+`fresh_db` builds a brand-new Syncora database in a temporary folder, so tests
+never touch your real db/syncora.db and always start from the same seed data.
+"""
+import pytest
+
+import setup_db
+from syncora import config
+
+
+@pytest.fixture
+def fresh_db(tmp_path, monkeypatch):
+    monkeypatch.setattr(config, "DB_PATH", tmp_path / "test.db")
+    monkeypatch.setattr(config, "INBOUND_DIR", tmp_path / "inbound")
+    monkeypatch.setattr(config, "ARCHIVE_DIR", tmp_path / "inbound" / "archive")
+    monkeypatch.setattr(config, "OUTBOUND_DIR", tmp_path / "outbound")
+    setup_db.main()
+    return tmp_path
