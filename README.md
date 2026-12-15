@@ -38,3 +38,6 @@ Built phase by phase. A full README with screenshots comes in the final phase.
 - [x] Phase 9 - Auto-documentation when a fix is approved: RCA report (`docs/rca/`), a runbook per kind of problem
   created or updated with each recurrence (`docs/runbooks/`), and a KB article so the next investigation finds it  
   Re-write the documents for an approved investigation: `python -m syncora.knowledge <investigation number>`
+- [x] Phase 10 - Streamlit app: Dashboard, Inventory, Retail, Price, Logs and jobs, Break things,
+  Tickets (live SLA clocks, AI investigation with every agent step, approve / reject) and Knowledge base  
+  Run: `streamlit run app.py`
