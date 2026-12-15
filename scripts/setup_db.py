@@ -69,7 +69,7 @@ def reset_runtime_folders() -> None:
 
 def main() -> None:
     config.DB_PATH.parent.mkdir(parents=True, exist_ok=True)
-    print(f"Rebuilding {config.DB_PATH.relative_to(config.ROOT)}")
+    print(f"Rebuilding {config.DB_PATH}")
     conn = sqlite3.connect(config.DB_PATH)
     try:
         drop_all_tables(conn)
