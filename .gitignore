@@ -1,0 +1,26 @@
+# --- Secrets: never commit ---
+.env
+
+# --- Database: rebuilt any time with `python scripts/setup_db.py` ---
+*.db
+*.db-journal
+*.db-wal
+*.db-shm
+
+# --- Python ---
+__pycache__/
+*.pyc
+.venv/
+venv/
+.pytest_cache/
+
+# --- Runtime folders written by the nightly jobs ---
+data/inbound/*
+!data/inbound/.gitkeep
+data/outbound/
+
+# --- Editors / OS ---
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

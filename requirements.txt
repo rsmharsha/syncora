@@ -1,0 +1,6 @@
+# Syncora dependencies (Python 3.11+)
+pandas>=2.2          # data wrangling for forecasts, prices and CSV import
+streamlit>=1.40      # web UI
+openai-agents>=0.6   # OpenAI Agents SDK for the AI support agents
+python-dotenv>=1.0   # loads OPENAI_API_KEY from .env
+pytest>=8.0          # a few key tests

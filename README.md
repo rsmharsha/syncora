@@ -1,0 +1,20 @@
+# Syncora
+
+A simplified aftermarket spare-parts planning platform (inventory, dealer retail and pricing) with an AI technical-support layer, built as a portfolio project.
+
+> **Disclaimer:** Syncora is a fictional company. This project is inspired by the aftermarket service-parts domain and is **not affiliated with, endorsed by, or connected to any real company**. All names, parts, prices and data are invented.
+
+## Quick start
+
+```bash
+python -m venv .venv
+.venv\Scripts\activate          # Windows  (macOS/Linux: source .venv/bin/activate)
+pip install -r requirements.txt
+python scripts/setup_db.py      # builds db/syncora.db from data/seed
+```
+
+## Project status
+
+Built phase by phase. A full README with screenshots comes in the final phase.
+
+- [x] Phase 1 - Data model and seed data

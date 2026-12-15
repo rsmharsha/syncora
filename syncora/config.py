@@ -1,0 +1,34 @@
+"""Central settings for Syncora.
+
+Every path, date and business constant lives here so there is exactly one
+place to look when someone asks "where does this number come from?".
+"""
+from datetime import date
+from pathlib import Path
+
+# ---------------------------------------------------------------- paths
+ROOT = Path(__file__).resolve().parent.parent
+DB_PATH = ROOT / "db" / "syncora.db"
+SCHEMA_PATH = ROOT / "db" / "schema.sql"
+
+SEED_DIR = ROOT / "data" / "seed"              # master data + history loaded by setup_db.py
+SEED_INBOUND_DIR = SEED_DIR / "inbound"        # files "SAP drops tonight" (copied to INBOUND_DIR on setup)
+INBOUND_DIR = ROOT / "data" / "inbound"        # where the nightly import job looks for files
+ARCHIVE_DIR = INBOUND_DIR / "archive"          # processed files are moved here
+OUTBOUND_DIR = ROOT / "data" / "outbound"      # files we send to the customer's ERP
+
+# ---------------------------------------------------------------- simulated clock
+# Syncora runs on a fixed "business date" so demos, tests and docs always
+# show the same numbers. The nightly job for 2026-12-01 processes sales up to
+# and including 2026-11-30 (yesterday).
+BUSINESS_DATE = date(2026, 12, 1)
+
+# ---------------------------------------------------------------- network
+DEALERS = ["DLR-DELHI", "DLR-JAIPUR", "DLR-CHENNAI", "DLR-BLR"]
+
+# Seasonal demand index per calendar month (1.0 = a normal month).
+# Construction slows down in the Indian monsoon (Jun-Sep), so parts demand dips.
+SEASONALITY = {
+    1: 1.00, 2: 1.05, 3: 1.15, 4: 1.15, 5: 1.10, 6: 0.75,
+    7: 0.60, 8: 0.60, 9: 0.75, 10: 1.00, 11: 1.10, 12: 1.00,
+}
