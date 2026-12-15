@@ -40,3 +40,9 @@ SAFETY_FACTOR = 0.5        # safety stock = 50% of the demand expected during th
 
 # ---------------------------------------------------------------- retail (dealer view)
 DEAD_STOCK_DAYS = 90       # stock with no sale for this many days counts as dead stock
+
+# ---------------------------------------------------------------- pricing / ERP export
+ERP_EXPORT_FILE = "erp_price_export.csv"   # written to OUTBOUND_DIR, picked up by the customer's ERP
+# The customer's legacy ERP interface spec says "plain ASCII text". Known limitation:
+# the export does not transliterate non-ASCII characters (see failure scenario 6).
+ERP_EXPORT_ENCODING = "ascii"

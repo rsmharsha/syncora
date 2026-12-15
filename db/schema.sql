@@ -133,6 +133,33 @@ CREATE TABLE recommendations (
 );
 
 -- ---------------------------------------------------------------------
+-- PRICING OUTPUT  (rewritten by every pricing run)
+-- ---------------------------------------------------------------------
+
+-- Dealer and retail price per part, with every step of the calculation kept.
+CREATE TABLE price_list (
+    part_id            TEXT PRIMARY KEY,
+    description        TEXT,
+    part_class         TEXT,
+    unit_cost          REAL,              -- supplier price in its own currency
+    currency           TEXT,
+    fx_rate            REAL,              -- INR per unit of that currency (1.0 for INR)
+    cost_inr           REAL,
+    dealer_margin_pct  REAL,
+    dealer_price       REAL,              -- cost_inr x (1 + margin)
+    retail_markup_pct  REAL,
+    list_price         REAL,              -- dealer_price x (1 + markup), before the competitor cap
+    competitor_price   REAL,              -- cheapest competitor (NULL if none / not tracked)
+    retail_price       REAL,              -- what the end customer pays
+    capped             INTEGER,           -- 1 = competitor cap lowered the retail price
+    status             TEXT NOT NULL,     -- OK / ERROR
+    error_code         TEXT,              -- e.g. PRC-001 when the exchange rate is missing
+    business_date      TEXT,
+    run_id             INTEGER,
+    calculated_at      TEXT NOT NULL
+);
+
+-- ---------------------------------------------------------------------
 -- OPERATIONS: jobs and logs
 -- ---------------------------------------------------------------------
 
