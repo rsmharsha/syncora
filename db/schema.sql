@@ -1,0 +1,173 @@
+-- =====================================================================
+-- Syncora database schema (SQLite)
+-- Rebuilt from scratch by:  python scripts/setup_db.py
+-- Dates are stored as ISO text: 'YYYY-MM-DD' or 'YYYY-MM-DD HH:MM:SS'.
+-- =====================================================================
+
+-- ---------------------------------------------------------------------
+-- MASTER DATA  (comes from the customer's ERP, e.g. SAP)
+-- ---------------------------------------------------------------------
+
+-- Who we buy parts from. Each supplier invoices in one currency.
+CREATE TABLE suppliers (
+    supplier_id  TEXT PRIMARY KEY,
+    name         TEXT NOT NULL,
+    country      TEXT NOT NULL,
+    currency     TEXT NOT NULL CHECK (currency IN ('INR', 'GBP', 'EUR'))
+);
+
+-- The distribution network as a tree:
+--   CWH-PUNE (central) -> RWH-NORTH / RWH-SOUTH (regional) -> dealers
+-- parent_location = who this location orders from.
+CREATE TABLE locations (
+    location_id        TEXT PRIMARY KEY,
+    name               TEXT NOT NULL,
+    location_type      TEXT NOT NULL CHECK (location_type IN ('CENTRAL', 'REGIONAL', 'DEALER')),
+    city               TEXT NOT NULL,
+    parent_location    TEXT REFERENCES locations(location_id),
+    transfer_lead_days INTEGER,          -- days to receive stock from the parent (NULL for central: it uses the supplier lead time)
+    latitude           REAL,             -- used by "find a nearby dealer"
+    longitude          REAL
+);
+
+-- The parts catalogue.
+CREATE TABLE parts (
+    part_id         TEXT PRIMARY KEY,
+    description     TEXT NOT NULL,
+    part_class      TEXT NOT NULL,                          -- Consumable / Wear / Repair -> drives price rules
+    pack_size       INTEGER NOT NULL CHECK (pack_size > 0), -- orders are rounded UP to a multiple of this
+    lead_time_days  INTEGER NOT NULL,                       -- supplier -> central warehouse
+    unit_cost       REAL NOT NULL,                          -- in the supplier's currency
+    currency        TEXT NOT NULL,
+    supplier_id     TEXT NOT NULL REFERENCES suppliers(supplier_id),
+    replaced_by     TEXT REFERENCES parts(part_id)          -- supersession: old part -> new part
+);
+
+-- Current stock snapshot per part per location.
+CREATE TABLE stock (
+    part_id      TEXT NOT NULL REFERENCES parts(part_id),
+    location_id  TEXT NOT NULL REFERENCES locations(location_id),
+    on_hand      INTEGER NOT NULL DEFAULT 0,   -- physically on the shelf
+    on_order     INTEGER NOT NULL DEFAULT 0,   -- ordered, not yet received
+    PRIMARY KEY (part_id, location_id)
+);
+
+-- ---------------------------------------------------------------------
+-- TRANSACTIONS
+-- ---------------------------------------------------------------------
+
+-- Daily dealer sales to end customers (one row per day / dealer / part).
+-- NOTE: there is deliberately no UNIQUE constraint on (sale_date, location_id, part_id).
+-- That is the platform weakness behind failure scenario 1 (duplicate file).
+CREATE TABLE sales (
+    sale_id      INTEGER PRIMARY KEY AUTOINCREMENT,
+    sale_date    TEXT NOT NULL,
+    location_id  TEXT NOT NULL REFERENCES locations(location_id),
+    part_id      TEXT NOT NULL REFERENCES parts(part_id),
+    qty          INTEGER NOT NULL,
+    source_file  TEXT,          -- which inbound file the row came from (great for troubleshooting)
+    loaded_at    TEXT
+);
+CREATE INDEX idx_sales_part_loc_date ON sales (part_id, location_id, sale_date);
+
+-- ---------------------------------------------------------------------
+-- PRICING INPUTS
+-- ---------------------------------------------------------------------
+
+-- Margin rules per part class.
+CREATE TABLE price_rules (
+    part_class                TEXT PRIMARY KEY,
+    dealer_margin_pct         REAL NOT NULL,       -- dealer price = cost_inr * (1 + margin)
+    retail_markup_pct         REAL NOT NULL,       -- retail price = dealer price * (1 + markup)
+    cap_to_competitor         INTEGER NOT NULL DEFAULT 0,  -- 1 = common part, keep retail near competitor price
+    competitor_tolerance_pct  REAL NOT NULL DEFAULT 0      -- how far above the cheapest competitor we may go
+);
+
+-- Prices seen at competitors (market intelligence).
+CREATE TABLE competitor_prices (
+    part_id        TEXT NOT NULL REFERENCES parts(part_id),
+    competitor     TEXT NOT NULL,
+    price_inr      REAL NOT NULL,
+    observed_date  TEXT NOT NULL,
+    PRIMARY KEY (part_id, competitor, observed_date)
+);
+
+-- How many INR one unit of a foreign currency buys on a given date.
+CREATE TABLE exchange_rates (
+    rate_date     TEXT NOT NULL,
+    currency      TEXT NOT NULL,
+    inr_per_unit  REAL NOT NULL,
+    source_file   TEXT,
+    PRIMARY KEY (rate_date, currency)
+);
+
+-- ---------------------------------------------------------------------
+-- OPERATIONS: jobs and logs
+-- ---------------------------------------------------------------------
+
+-- One row per job execution (import, planning, pricing, export, nightly).
+CREATE TABLE job_runs (
+    run_id         INTEGER PRIMARY KEY AUTOINCREMENT,
+    job_name       TEXT NOT NULL,
+    business_date  TEXT,
+    started_at     TEXT NOT NULL,
+    finished_at    TEXT,
+    status         TEXT NOT NULL CHECK (status IN ('RUNNING', 'SUCCESS', 'WARNING', 'FAILED')),
+    rows_read      INTEGER DEFAULT 0,
+    rows_loaded    INTEGER DEFAULT 0,
+    rows_rejected  INTEGER DEFAULT 0,
+    error_code     TEXT,                -- e.g. IMP-002 (see syncora/errors.py)
+    message        TEXT
+);
+
+-- Application log lines. Every job step writes here.
+CREATE TABLE app_logs (
+    log_id      INTEGER PRIMARY KEY AUTOINCREMENT,
+    logged_at   TEXT NOT NULL,
+    run_id      INTEGER REFERENCES job_runs(run_id),
+    job_name    TEXT,
+    level       TEXT NOT NULL CHECK (level IN ('INFO', 'WARN', 'ERROR')),
+    error_code  TEXT,
+    message     TEXT NOT NULL,
+    details     TEXT                    -- optional JSON with extra context
+);
+CREATE INDEX idx_app_logs_time ON app_logs (logged_at);
+
+-- ---------------------------------------------------------------------
+-- SUPPORT: tickets and knowledge base
+-- ---------------------------------------------------------------------
+
+-- Customer support tickets.
+-- Status flow: New -> Investigating -> Waiting on customer -> Resolved -> Closed
+CREATE TABLE tickets (
+    ticket_id          TEXT PRIMARY KEY,        -- e.g. TCK-1001
+    created_at         TEXT NOT NULL,
+    customer           TEXT NOT NULL,           -- the company that raised it
+    reporter           TEXT,                    -- the person who raised it
+    subject            TEXT NOT NULL,
+    description        TEXT NOT NULL,
+    feature            TEXT,                    -- Inventory / Retail / Price (set by triage)
+    priority           TEXT CHECK (priority IN ('P1', 'P2', 'P3', 'P4')),
+    status             TEXT NOT NULL DEFAULT 'New'
+                       CHECK (status IN ('New', 'Investigating', 'Waiting on customer', 'Resolved', 'Closed')),
+    scenario_id        INTEGER,                 -- demo only: which failure scenario created it (hidden from the AI)
+    response_due       TEXT,                    -- SLA: first response deadline
+    resolution_due     TEXT,                    -- SLA: resolution deadline
+    first_response_at  TEXT,
+    resolved_at        TEXT,
+    closed_at          TEXT,
+    root_cause_type    TEXT,                    -- CUSTOMER_DATA / PLATFORM_BUG
+    resolution_note    TEXT
+);
+
+-- Knowledge base: manual how-to articles + articles written automatically after an RCA.
+CREATE TABLE kb_articles (
+    article_id  TEXT PRIMARY KEY,               -- e.g. KB-0001
+    title       TEXT NOT NULL,
+    feature     TEXT,                           -- Inventory / Retail / Price / Platform
+    tags        TEXT,                           -- comma-separated keywords used by search
+    body        TEXT NOT NULL,                  -- markdown
+    source      TEXT NOT NULL DEFAULT 'manual', -- manual / rca
+    created_at  TEXT NOT NULL,
+    updated_at  TEXT
+);
