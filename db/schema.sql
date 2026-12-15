@@ -52,6 +52,19 @@ CREATE TABLE stock (
     PRIMARY KEY (part_id, location_id)
 );
 
+-- Audit trail of master data changes (like SAP "change documents").
+-- "What changed recently?" is one of the first questions in any investigation.
+CREATE TABLE master_data_changes (
+    change_id   INTEGER PRIMARY KEY AUTOINCREMENT,
+    changed_at  TEXT NOT NULL,
+    table_name  TEXT NOT NULL,
+    record_id   TEXT NOT NULL,      -- e.g. the part_id
+    field       TEXT NOT NULL,      -- e.g. pack_size ('*' = record created)
+    old_value   TEXT,
+    new_value   TEXT,
+    changed_by  TEXT NOT NULL       -- user or interface that made the change
+);
+
 -- ---------------------------------------------------------------------
 -- TRANSACTIONS
 -- ---------------------------------------------------------------------
