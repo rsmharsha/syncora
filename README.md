@@ -31,3 +31,7 @@ Built phase by phase. A full README with screenshots comes in the final phase.
   Run: `python scripts/scenario.py list | inject <1-6> | reset <1-6|all>`
 - [x] Phase 7 - Support tickets (P1-P4, SLA clocks with pause, status flow, a customer ticket per scenario)  
   Run: `python -m syncora.tickets` or `python -m syncora.tickets TCK-1002`
+- [x] Phase 8 - AI investigation: 4 agents (triage, investigator with read-only tools, RCA, resolver);
+  a human approves, then plain Python applies the fix, re-runs the jobs and verifies - or writes an engineering bug report  
+  Needs `OPENAI_API_KEY` in `.env` (copy `.env.example`). Run:
+  `python scripts/investigate.py run TCK-1004`, then `approve <n> --by "Your Name"` or `reject <n> --by "Your Name" --reason "..."`

@@ -247,6 +247,31 @@ CREATE TABLE ticket_events (
 );
 CREATE INDEX idx_ticket_events_ticket ON ticket_events (ticket_id, event_id);
 
+-- One AI investigation of a ticket: what each agent concluded, every tool call it made,
+-- the proposed fix, and the human decision. The AI tools cannot read this table.
+CREATE TABLE investigations (
+    investigation_id  INTEGER PRIMARY KEY AUTOINCREMENT,
+    ticket_id         TEXT NOT NULL REFERENCES tickets (ticket_id),
+    started_at        TEXT NOT NULL,
+    finished_at       TEXT,
+    status            TEXT NOT NULL
+                      CHECK (status IN ('RUNNING', 'AWAITING_APPROVAL', 'REJECTED', 'RESOLVED',
+                                        'ESCALATED', 'VERIFY_FAILED', 'FAILED')),
+    model             TEXT,
+    triage            TEXT,     -- JSON output of each agent ...
+    findings          TEXT,
+    root_cause        TEXT,
+    proposal          TEXT,
+    fix_preview       TEXT,     -- exactly what the fix would change - written by Python, not the AI
+    steps             TEXT,     -- JSON list of every agent step and tool call (shown in the UI)
+    tokens_used       INTEGER,
+    decided_by        TEXT,     -- the human who approved or rejected
+    decided_at        TEXT,
+    decision_note     TEXT,
+    verification      TEXT,     -- JSON: health checks after the fix was applied
+    error             TEXT
+);
+
 -- Knowledge base: manual how-to articles + articles written automatically after an RCA.
 CREATE TABLE kb_articles (
     article_id  TEXT PRIMARY KEY,               -- e.g. KB-0001

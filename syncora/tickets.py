@@ -268,6 +268,8 @@ def withdraw_scenario_tickets(scenario_id: int, at: datetime | None = None) -> l
                          "resolution_note = 'Withdrawn: demo scenario was reset.' WHERE ticket_id = ?",
                          (_ts(at), ticket_id))
             _event(conn, ticket_id, at, "System", "STATUS", f"{status} -> Closed (withdrawn: demo scenario reset)")
+            conn.execute("UPDATE investigations SET status = 'REJECTED', decision_note = 'Ticket withdrawn' "
+                         "WHERE ticket_id = ? AND status = 'AWAITING_APPROVAL'", (ticket_id,))
     return [r[0] for r in rows]
 
 
