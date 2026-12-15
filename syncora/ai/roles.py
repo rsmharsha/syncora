@@ -47,7 +47,11 @@ class RootCause(BaseModel):
     root_cause: str = Field(description="The single underlying cause, in plain English.")
     root_cause_type: Literal["CUSTOMER_DATA", "PLATFORM_BUG"]
     type_reasoning: str = Field(description="Why this type and not the other one.")
+    error_code: str = Field(description="The error code in the logs closest to the root cause, not a downstream "
+                                        "symptom (e.g. PLN-003), or NONE.")
     evidence: list[str] = Field(description="The key facts that prove the root cause.")
+    symptoms: list[str] = Field(description="How this KIND of problem shows up for users and in the logs, written "
+                                            "generically for a runbook (no customer or person names).")
     confidence: Literal["HIGH", "MEDIUM", "LOW"]
 
 
@@ -70,6 +74,9 @@ class Resolution(BaseModel):
     params: list[FixParam] = Field(description="Exactly the parameters the chosen fix needs.")
     fix_summary: str = Field(description="One or two sentences for the engineer who approves the fix.")
     customer_reply: str = Field(description="The reply to the customer, ready to send.")
+    reply_template: str = Field(description="The same reply as a reusable template for this kind of problem: "
+                                            "placeholders like {customer_name}, {part_id}, {old_value}, {new_value} "
+                                            "instead of the specific names and values.")
     prevention: str = Field(description="How to stop this happening again.")
     bug_report: BugReport | None = Field(description="Only for ESCALATE_TO_ENGINEERING, otherwise null.")
 

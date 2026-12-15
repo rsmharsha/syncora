@@ -159,7 +159,7 @@ def search_kb(query: str) -> str:
     top = kb[kb.score > 0].sort_values("score", ascending=False).head(3)
     if top.empty:
         return "No matching articles."
-    return "\n\n---\n\n".join(f"{r.article_id}: {r.title}\n{r.body[:1500]}" for r in top.itertuples())
+    return "\n\n---\n\n".join(f"{r.article_id}: {r.title}\n{r.body[:2500]}" for r in top.itertuples())
 
 
 ALL_TOOLS = [query_logs, run_select_sql, get_job_runs, get_master_data, search_kb]
