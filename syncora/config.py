@@ -3,12 +3,13 @@
 Every path, date and business constant lives here so there is exactly one
 place to look when someone asks "where does this number come from?".
 """
+import os
 from datetime import date
 from pathlib import Path
 
 # ---------------------------------------------------------------- paths
 ROOT = Path(__file__).resolve().parent.parent
-DB_PATH = ROOT / "db" / "syncora.db"
+DB_PATH = Path(os.getenv("SYNCORA_DB", ROOT / "db" / "syncora.db"))   # SYNCORA_DB=... points the app at another DB
 SCHEMA_PATH = ROOT / "db" / "schema.sql"
 
 SEED_DIR = ROOT / "data" / "seed"              # master data + history loaded by setup_db.py
