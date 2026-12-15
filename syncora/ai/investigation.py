@@ -230,6 +230,7 @@ def approve(investigation_id: int, approver: str, customer_reply: str | None = N
 
     if status in ("RESOLVED", "ESCALATED"):   # only approved AND successful work becomes knowledge
         result["docs"] = _write_docs(investigation_id, ticket_id)
+        _save(investigation_id, verification=json.dumps(result))   # keep the doc paths with the result
     return result
 
 
