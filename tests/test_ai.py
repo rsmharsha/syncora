@@ -40,31 +40,37 @@ def test_fix_validation_refuses_nonsense(fresh_db):
     assert "1,298" in fixes.preview("REMOVE_DUPLICATE_SALES", {"source_file": scenarios.RESEND_FILE})
 
 
+def _pack_size_case() -> tuple[RootCause, Resolution]:
+    return (RootCause(root_cause="Pack size changed 5 -> 500", root_cause_type="CUSTOMER_DATA", type_reasoning="t",
+                      error_code="PLN-003", evidence=["PLN-003"], symptoms=["Huge suggested orders"],
+                      confidence="HIGH"),
+            Resolution(fix_id="CORRECT_PART_FIELD", params=[FixParam(name="part_id", value="BKT-TTH-001"),
+                       FixParam(name="field", value="pack_size"), FixParam(name="value", value="5")],
+                       fix_summary="Restore pack size", customer_reply="Fixed - Syncora Support",
+                       reply_template="Hi {customer_name}, fixed.", prevention="Fix it in SAP", bug_report=None))
+
+
 def _proposal_awaiting_approval(ticket_id: str, root_cause: RootCause, resolution: Resolution) -> int:
     """Store a proposal exactly as run_investigation would, without calling OpenAI."""
     tickets.change_status(ticket_id, "Investigating", reply_text="Looking into it.")
     params = {p.name: p.value for p in resolution.params}
     with connect() as conn:
         return conn.execute(
-            "INSERT INTO investigations (ticket_id, started_at, status, findings, root_cause, proposal, fix_preview) "
-            "VALUES (?, '2026-12-02 09:00:00', 'AWAITING_APPROVAL', ?, ?, ?, ?)",
+            "INSERT INTO investigations (ticket_id, started_at, status, findings, root_cause, proposal, fix_preview, "
+            "steps) VALUES (?, '2026-12-02 09:00:00', 'AWAITING_APPROVAL', ?, ?, ?, ?, ?)",
             (ticket_id, json.dumps({"summary": "test", "evidence": [{"source": "test", "finding": "test"}],
                                     "affected": [], "open_questions": []}),
              root_cause.model_dump_json(), resolution.model_dump_json(),
-             fixes.preview(resolution.fix_id, params))).lastrowid
+             fixes.preview(resolution.fix_id, params),
+             json.dumps([{"agent": "Investigator agent", "kind": "tool_call", "tool": "run_select_sql",
+                          "content": json.dumps({"sql": "SELECT part_id, pack_size FROM parts"}), "result": "ok"}])
+             )).lastrowid
 
 
 def test_approved_fix_is_applied_verified_and_resolves_ticket(fresh_db):
     scenarios.inject(3)
     ticket_id = query_df("SELECT ticket_id FROM tickets WHERE scenario_id = 3").ticket_id[0]
-    inv_id = _proposal_awaiting_approval(
-        ticket_id,
-        RootCause(root_cause="Pack size changed 5 -> 500", root_cause_type="CUSTOMER_DATA", type_reasoning="t",
-                  evidence=["PLN-003"], confidence="HIGH"),
-        Resolution(fix_id="CORRECT_PART_FIELD", params=[FixParam(name="part_id", value="BKT-TTH-001"),
-                   FixParam(name="field", value="pack_size"), FixParam(name="value", value="5")],
-                   fix_summary="Restore pack size", customer_reply="Fixed - Syncora Support",
-                   prevention="Fix it in SAP", bug_report=None))
+    inv_id = _proposal_awaiting_approval(ticket_id, *_pack_size_case())
 
     result = investigation.approve(inv_id, "Tester")
 
@@ -82,10 +88,11 @@ def test_platform_bug_is_escalated_with_bug_report(fresh_db):
     inv_id = _proposal_awaiting_approval(
         ticket_id,
         RootCause(root_cause="Export cannot write non-ASCII characters", root_cause_type="PLATFORM_BUG",
-                  type_reasoning="Valid data, export crashed", evidence=["EXP-001 UnicodeEncodeError"],
-                  confidence="HIGH"),
+                  type_reasoning="Valid data, export crashed", error_code="EXP-001",
+                  evidence=["EXP-001 UnicodeEncodeError"], symptoms=["ERP shows old prices"], confidence="HIGH"),
         Resolution(fix_id="ESCALATE_TO_ENGINEERING", params=[], fix_summary="Escalate",
-                   customer_reply="Sorry - engineering is on it. Syncora Support", prevention="Fix encoding",
+                   customer_reply="Sorry - engineering is on it. Syncora Support",
+                   reply_template="Sorry {customer_name}", prevention="Fix encoding",
                    bug_report=BugReport(title="ERP export crashes on non-ASCII text", steps_to_reproduce=["a", "b"],
                                         expected="export works", actual="UnicodeEncodeError",
                                         suggested_fix="write UTF-8", workaround="manual ERP price update")))
@@ -93,13 +100,35 @@ def test_platform_bug_is_escalated_with_bug_report(fresh_db):
     investigation.approve(inv_id, "Tester")
 
     assert (config.BUG_REPORT_DIR / f"BUG-{ticket_id}.md").exists()
+    assert (config.RUNBOOK_DIR / "platform-bug-exp-001.md").exists()
     assert tickets.get_ticket(ticket_id)["status"] == "Investigating"      # open until engineering ships a fix
     assert investigation.get_investigation(inv_id)["status"] == "ESCALATED"
     assert "Sorry" in " ".join(tickets.ticket_events(ticket_id).body)       # the reply was sent
 
 
 def test_proposal_must_match_root_cause_type():
-    bug = RootCause(root_cause="x", root_cause_type="PLATFORM_BUG", type_reasoning="x", evidence=[], confidence="LOW")
+    bug = RootCause(root_cause="x", root_cause_type="PLATFORM_BUG", type_reasoning="x", error_code="NONE",
+                    evidence=[], symptoms=[], confidence="LOW")
     data_fix = Resolution(fix_id="NO_FIX_NEEDED", params=[], fix_summary="x", customer_reply="x",
-                          prevention="x", bug_report=None)
+                          reply_template="x", prevention="x", bug_report=None)
     assert "must be escalated" in investigation._proposal_problem(data_fix, bug)
+
+
+def test_approval_writes_rca_runbook_and_kb_and_updates_on_recurrence(fresh_db):
+    for _ in range(2):                                   # the same problem happens twice
+        scenarios.inject(3)
+        ticket_id = query_df("SELECT MAX(ticket_id) AS t FROM tickets WHERE scenario_id = 3").t[0]
+        docs = investigation.approve(_proposal_awaiting_approval(ticket_id, *_pack_size_case()), "Tester")["docs"]
+        assert "error" not in docs
+
+    runbook = (config.RUNBOOK_DIR / "wrong-pack-size.md").read_text(encoding="utf-8")
+    for section in ["## Symptoms", "## Root cause", "## Fix", "## How to confirm - diagnostic SQL",
+                    "## Customer reply template", "## Incident history"]:
+        assert section in runbook
+    assert "WHERE error_code = 'PLN-003'" in runbook                     # standard query for the error code
+    assert runbook.count("| [RCA](") == 2                               # one runbook, two incidents
+    assert len(list(config.RCA_DIR.glob("RCA-*.md"))) == 2              # one RCA report per incident
+
+    kb = query_df("SELECT article_id FROM kb_articles WHERE source = 'rca'")
+    assert len(kb) == 1                                                  # updated, not duplicated
+    assert "Known issue: Wrong pack size" in tools.search_kb("PLN-003 pack size")   # the knowledge loop
