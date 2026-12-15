@@ -4,7 +4,7 @@
 
 Steps:
   1. Drop every table and re-create them from db/schema.sql
-  2. Load the seed CSVs from data/seed/
+  2. Load the seed CSVs from data/seed/ and the sample ticket history
   3. Reset the runtime folders: copy "tonight's" files from data/seed/inbound/
      into data/inbound/ (as if SAP had just dropped them) and clear old exports.
   4. Run the first nightly job (import -> planning -> pricing -> ERP export),
@@ -81,6 +81,8 @@ def main(run_nightly: bool = True) -> None:
         conn.commit()
     finally:
         conn.close()
+    from syncora.sample_tickets import load_history   # imported here: needs the DB to exist
+    print(f"  {'tickets':<18} {len(load_history()):>7,} rows (sample history)")
     reset_runtime_folders()
 
     if run_nightly:

@@ -210,6 +210,7 @@ CREATE INDEX idx_app_logs_time ON app_logs (logged_at);
 
 -- Customer support tickets.
 -- Status flow: New -> Investigating -> Waiting on customer -> Resolved -> Closed
+-- (rules and SLA clocks live in syncora/tickets.py)
 CREATE TABLE tickets (
     ticket_id          TEXT PRIMARY KEY,        -- e.g. TCK-1001
     created_at         TEXT NOT NULL,
@@ -217,19 +218,34 @@ CREATE TABLE tickets (
     reporter           TEXT,                    -- the person who raised it
     subject            TEXT NOT NULL,
     description        TEXT NOT NULL,
-    feature            TEXT,                    -- Inventory / Retail / Price (set by triage)
-    priority           TEXT CHECK (priority IN ('P1', 'P2', 'P3', 'P4')),
+    feature            TEXT,                    -- Inventory / Retail / Price / Platform (set by triage)
+    priority           TEXT NOT NULL DEFAULT 'P3' CHECK (priority IN ('P1', 'P2', 'P3', 'P4')),
     status             TEXT NOT NULL DEFAULT 'New'
                        CHECK (status IN ('New', 'Investigating', 'Waiting on customer', 'Resolved', 'Closed')),
     scenario_id        INTEGER,                 -- demo only: which failure scenario created it (hidden from the AI)
-    response_due       TEXT,                    -- SLA: first response deadline
-    resolution_due     TEXT,                    -- SLA: resolution deadline
-    first_response_at  TEXT,
+    response_due       TEXT NOT NULL,           -- SLA: first response deadline
+    resolution_due     TEXT NOT NULL,           -- SLA: resolution deadline (moves out while paused)
+    first_response_at  TEXT,                    -- first reply sent to the customer
+    waiting_since      TEXT,                    -- set while "Waiting on customer" (resolution clock paused)
+    paused_minutes     INTEGER NOT NULL DEFAULT 0,  -- total time spent waiting on the customer
     resolved_at        TEXT,
     closed_at          TEXT,
-    root_cause_type    TEXT,                    -- CUSTOMER_DATA / PLATFORM_BUG
+    root_cause_type    TEXT,                    -- CUSTOMER_DATA / PLATFORM_BUG / QUESTION
     resolution_note    TEXT
 );
+
+-- Everything that happens to a ticket, in order: the audit trail behind the SLA numbers.
+CREATE TABLE ticket_events (
+    event_id    INTEGER PRIMARY KEY AUTOINCREMENT,
+    ticket_id   TEXT NOT NULL REFERENCES tickets (ticket_id),
+    at          TEXT NOT NULL,
+    author      TEXT NOT NULL,                  -- reporter name, "Support", "System" ...
+    kind        TEXT NOT NULL
+                CHECK (kind IN ('CREATED', 'TRIAGE', 'STATUS', 'REPLY', 'CUSTOMER', 'NOTE')),
+                -- REPLY = message to the customer, CUSTOMER = message from them, NOTE = internal only
+    body        TEXT NOT NULL
+);
+CREATE INDEX idx_ticket_events_ticket ON ticket_events (ticket_id, event_id);
 
 -- Knowledge base: manual how-to articles + articles written automatically after an RCA.
 CREATE TABLE kb_articles (

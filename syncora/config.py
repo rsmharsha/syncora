@@ -52,3 +52,17 @@ ERP_EXPORT_ENCODING = "ascii"
 BIG_ORDER_FACTOR = 3          # a dealer order > 3x its monthly forecast is suspicious (PLN-003)
 FX_JUMP_LIMIT = 0.10          # an exchange rate moving > 10% from the previous rate is suspicious (PRC-002)
 FORECAST_JUMP_LIMIT = 0.50    # total dealer forecast moving > 50% between runs is suspicious (PLN-004)
+
+# ---------------------------------------------------------------- support tickets
+CUSTOMER = "Vindhya Earthmovers Ltd"   # fictional OEM whose aftermarket team (and dealers) use Syncora
+
+# SLA per priority: (first response, resolution) in hours.
+# Simplification: calendar hours, 24x7. The resolution clock pauses while a
+# ticket is "Waiting on customer" (see syncora/tickets.py).
+SLA_HOURS = {
+    "P1": (1, 8),       # critical: wrong data live for dealers, no workaround
+    "P2": (4, 24),      # high: core feature wrong for many parts / locations
+    "P3": (8, 72),      # medium: one part or dealer, or a workaround exists
+    "P4": (24, 120),    # low: question, how-to, enhancement
+}
+SLA_AT_RISK = 0.25      # an open clock is "AT RISK" when less than 25% of its time is left
