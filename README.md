@@ -23,3 +23,5 @@ Built phase by phase. A full README with screenshots comes in the final phase.
   Run: `python -m syncora.inventory`
 - [x] Phase 3 - Retail dealer view (reorders, stock-out risk, dead stock, nearby-dealer lookup)  
   Run: `python -m syncora.retail`
+- [x] Phase 4 - Pricing (FX conversion, margin rules, competitor cap, ERP price export)  
+  Run: `python -m syncora.pricing`
