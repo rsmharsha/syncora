@@ -1,0 +1,44 @@
+article_id,title,feature,tags,body,source,created_at,updated_at
+KB-0001,How the suggested order quantity is calculated,Inventory,"suggested order,forecast,safety stock,pack size,lead time,moving average,seasonality","## How the suggested order quantity is calculated
+
+1. **Forecast** = average monthly sales of the last 3 full months x seasonality factor for the coming month.
+2. **Demand over cover period** = daily forecast x (lead time + 7-day review period).
+3. **Safety stock** = 50% of the lead-time demand.
+4. **Need** = demand over cover period + safety stock - on hand - on order.
+5. If need <= 0 nothing is ordered. Otherwise the quantity is rounded **up** to the part's pack size.
+
+Warehouses do the same, but their demand is the sum of their dealers' forecasts plus the dealers' current orders (multi-echelon).
+
+**Troubleshooting tip:** a sudden jump in suggested orders is almost always caused by input data (sales history, pack size, stock) rather than the formula. Check `sales` and `parts` first.",manual,2026-06-01,
+KB-0002,Nightly job sequence and error codes,Platform,"nightly job,import,error code,job_runs,app_logs,IMP,PLN,PRC,EXP","## Nightly job sequence
+
+1. **import_files** - loads daily CSV files from `data/inbound` (sales and exchange rates sent by the customer's SAP).
+2. **planning** - recalculates forecasts and suggested orders.
+3. **pricing** - recalculates dealer and retail prices.
+4. **price_export** - writes `erp_price_export.csv` for the customer's ERP.
+
+Every step writes one row to `job_runs` and detailed lines to `app_logs`.
+
+## Where to look first
+- `SELECT * FROM job_runs ORDER BY run_id DESC LIMIT 10;`
+- `SELECT * FROM app_logs WHERE level IN ('WARN','ERROR') ORDER BY log_id DESC;`
+
+Error code prefixes: IMP = import, PLN = planning, PRC = pricing, EXP = ERP export, JOB = unexpected job failure.",manual,2026-06-01,
+KB-0003,How dealer and retail prices are calculated,Price,"price,dealer price,retail price,margin,markup,competitor,exchange rate,currency","## How prices are calculated
+
+1. **Cost in INR** = supplier unit cost x latest exchange rate (INR per GBP/EUR). INR parts use rate 1.
+2. **Dealer price** = cost in INR x (1 + dealer margin % for the part class).
+3. **Retail price** = dealer price x (1 + retail markup % for the part class).
+4. For common parts (Consumable and Wear) the retail price is **capped** at the cheapest competitor price + tolerance, but never below the dealer price.
+
+**Troubleshooting tip:** if one supplier's parts all look wrong, check the exchange rate for that currency in `exchange_rates`.",manual,2026-06-01,
+KB-0004,Inbound file formats from SAP,Platform,"inbound,file,csv,sap,format,sales file,exchange rate file,rejected rows","## Inbound files
+
+Files are dropped into `data/inbound` by the customer's SAP interface every night.
+
+| File name | Columns |
+|---|---|
+| `sales_YYYY-MM-DD.csv` | sale_date, location_id, part_id, qty |
+| `fx_rates_YYYY-MM-DD.csv` | rate_date, currency, inr_per_unit |
+
+Rows are **rejected** (and logged) when the part or dealer is unknown, the date is invalid, or the quantity/rate is not a positive number. Processed files are moved to `data/inbound/archive`.",manual,2026-06-01,

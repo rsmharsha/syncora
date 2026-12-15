@@ -1,0 +1,4 @@
+part_class,dealer_margin_pct,retail_markup_pct,cap_to_competitor,competitor_tolerance_pct
+Consumable,25,30,1,5
+Wear,30,35,1,5
+Repair,40,40,0,0

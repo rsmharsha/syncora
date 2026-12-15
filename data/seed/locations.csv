@@ -1,0 +1,8 @@
+location_id,name,location_type,city,parent_location,transfer_lead_days,latitude,longitude
+CWH-PUNE,Central Warehouse Pune,CENTRAL,Pune,,,18.5204,73.8567
+RWH-NORTH,Regional Warehouse North,REGIONAL,Delhi,CWH-PUNE,5,28.6139,77.2090
+RWH-SOUTH,Regional Warehouse South,REGIONAL,Chennai,CWH-PUNE,4,13.0827,80.2707
+DLR-DELHI,Capital Earthmovers,DEALER,Delhi,RWH-NORTH,2,28.7041,77.1025
+DLR-JAIPUR,Pink City Machinery,DEALER,Jaipur,RWH-NORTH,3,26.9124,75.7873
+DLR-CHENNAI,Coromandel Equipment Co,DEALER,Chennai,RWH-SOUTH,2,13.0475,80.2090
+DLR-BLR,Garden City Infra Equipment,DEALER,Bengaluru,RWH-SOUTH,3,12.9716,77.5946

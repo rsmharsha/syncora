@@ -1,0 +1,9 @@
+part_id,description,part_class,pack_size,lead_time_days,unit_cost,currency,supplier_id,replaced_by
+FLT-OIL-001,Engine oil filter,Consumable,12,10,380,INR,SUP-IN-01,
+HSE-HYD-001,Hydraulic hose 1/2in x 1m,Repair,1,14,1250,INR,SUP-IN-02,
+TYR-RR-001,Rear tyre 16.9-28,Wear,2,21,24500,INR,SUP-IN-02,
+BKT-TTH-001,Bucket tooth (heavy duty),Wear,5,45,28,EUR,SUP-DE-01,
+BLT-FAN-001,Fan belt,Consumable,4,10,650,INR,SUP-IN-02,
+BRK-PAD-001,Brake pad set,Wear,4,45,42,EUR,SUP-DE-01,
+PMP-HYD-001,Hydraulic gear pump,Repair,1,60,780,GBP,SUP-UK-01,
+SEL-KIT-001,Hydraulic cylinder seal kit,Repair,10,30,18,GBP,SUP-UK-01,
