@@ -79,7 +79,7 @@ def monthly_demand(dealer: str, part: str) -> float:
 
 
 def build_stock(parts: pd.DataFrame) -> pd.DataFrame:
-    """Create a stock snapshot: dealers hold ~0.1-0.8 months, regionals ~0.4-1.2, central ~0.8-2.0."""
+    """Create a stock snapshot: dealers hold ~0.05-0.45 months, regionals ~0.2-0.8, central ~0.8-2.0."""
     pack = dict(zip(parts.part_id, parts.pack_size))
     regions = {"RWH-NORTH": ["DLR-DELHI", "DLR-JAIPUR"], "RWH-SOUTH": ["DLR-CHENNAI", "DLR-BLR"]}
     rows = []
@@ -92,12 +92,12 @@ def build_stock(parts: pd.DataFrame) -> pd.DataFrame:
             m = monthly_demand(dealer, part)
             on_order = pack[part] if rng.random() < 0.3 else 0
             rows.append({"part_id": part, "location_id": dealer,
-                         "on_hand": int(round(m * rng.uniform(0.1, 0.8))), "on_order": on_order})
+                         "on_hand": int(round(m * rng.uniform(0.05, 0.45))), "on_order": on_order})
         for rwh, dealers in regions.items():
             m = sum(monthly_demand(d, part) for d in dealers)
             on_order = round_to_pack(m * 0.5, part) if rng.random() < 0.3 else 0
             rows.append({"part_id": part, "location_id": rwh,
-                         "on_hand": int(round(m * rng.uniform(0.4, 1.2))), "on_order": on_order})
+                         "on_hand": int(round(m * rng.uniform(0.2, 0.8))), "on_order": on_order})
         m = sum(monthly_demand(d, part) for d in config.DEALERS)
         on_order = round_to_pack(m, part) if rng.random() < 0.4 else 0
         rows.append({"part_id": part, "location_id": "CWH-PUNE",
