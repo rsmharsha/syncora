@@ -21,3 +21,5 @@ Built phase by phase. A full README with screenshots comes in the final phase.
 - [x] Phase 1 - Data model and seed data
 - [x] Phase 2 - Inventory planning (forecast, safety stock, multi-echelon suggested orders)  
   Run: `python -m syncora.inventory`
+- [x] Phase 3 - Retail dealer view (reorders, stock-out risk, dead stock, nearby-dealer lookup)  
+  Run: `python -m syncora.retail`
