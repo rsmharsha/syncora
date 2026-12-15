@@ -3,10 +3,10 @@
 Master data (parts, suppliers, locations, price rules...) is maintained by hand
 in data/seed/*.csv. This script simulates the *transactional* data:
 
-    data/seed/sales.csv              12 months of daily dealer sales (up to 2026-11-29)
+    data/seed/sales.csv              12 months of daily dealer sales (up to 2026-11-30)
     data/seed/stock.csv              stock snapshot per part per location
     data/seed/exchange_rates.csv     monthly GBP/EUR -> INR rates
-    data/seed/inbound/*.csv          the files "SAP drops tonight" (sales + FX for 2026-11-30)
+    data/seed/inbound/*.csv          the file "SAP drops tonight" (exchange rates for 2026-11-30)
 
 It uses a fixed random seed, so running it again produces identical files.
 You only need to run it if you change the demand model:
@@ -26,8 +26,8 @@ from syncora import config  # noqa: E402
 rng = np.random.default_rng(42)
 
 HISTORY_START = date(2025, 12, 1)
-HISTORY_END = date(2026, 11, 29)   # last day in the seed history
-TONIGHT = date(2026, 11, 30)       # this day's sales arrive as an inbound file
+HISTORY_END = date(2026, 11, 30)   # last day in the seed history (= "yesterday" for business date 2026-12-01)
+TONIGHT = date(2026, 11, 30)       # tonight's inbound FX file is dated this day
 
 # Average units sold per day by a "size 1.0" dealer in a normal month.
 BASE_DAILY_DEMAND = {
@@ -131,34 +131,31 @@ def build_exchange_rates() -> pd.DataFrame:
 def main() -> None:
     parts = pd.read_csv(config.SEED_DIR / "parts.csv")
 
-    # 1) Sales history
+    # 1) Sales history, ending with a bulk fleet order in Delhi on the last day
     history = []
     day = HISTORY_START
     while day <= HISTORY_END:
         history.extend(sales_for_day(day))
         day += timedelta(days=1)
-    pd.DataFrame(history).to_csv(config.SEED_DIR / "sales.csv", index=False)
+    sales = pd.DataFrame(history)
+    # One row per day/dealer/part, so the fleet order is added to that day's normal sales.
+    fleet = (sales.sale_date == HISTORY_END.isoformat()) & (sales.location_id == "DLR-DELHI") &             (sales.part_id == "FLT-OIL-001")
+    sales.loc[fleet, "qty"] += 60   # a fleet customer bought 60 oil filters
+    sales.to_csv(config.SEED_DIR / "sales.csv", index=False)
 
-    # 2) Tonight's inbound sales file, including a bulk fleet order in Delhi
-    tonight = sales_for_day(TONIGHT)
-    tonight.append({"sale_date": TONIGHT.isoformat(), "location_id": "DLR-DELHI",
-                    "part_id": "FLT-OIL-001", "qty": 60})   # fleet customer bought 60 oil filters
+    # 2) Exchange rates history + tonight's FX file
     config.SEED_INBOUND_DIR.mkdir(parents=True, exist_ok=True)
-    pd.DataFrame(tonight).to_csv(config.SEED_INBOUND_DIR / f"sales_{TONIGHT}.csv", index=False)
-
-    # 3) Exchange rates history + tonight's FX file
     build_exchange_rates().to_csv(config.SEED_DIR / "exchange_rates.csv", index=False)
     pd.DataFrame([
         {"rate_date": TONIGHT.isoformat(), "currency": "GBP", "inr_per_unit": 119.85},
         {"rate_date": TONIGHT.isoformat(), "currency": "EUR", "inr_per_unit": 104.35},
     ]).to_csv(config.SEED_INBOUND_DIR / f"fx_rates_{TONIGHT}.csv", index=False)
 
-    # 4) Stock snapshot
+    # 3) Stock snapshot
     build_stock(parts).to_csv(config.SEED_DIR / "stock.csv", index=False)
 
     print(f"sales history rows : {len(history):,}  ({HISTORY_START} -> {HISTORY_END})")
-    print(f"tonight's sales    : {len(tonight)} rows -> data/seed/inbound/sales_{TONIGHT}.csv")
-    print("stock, exchange_rates and fx inbound file written.")
+    print(f"stock, exchange_rates and data/seed/inbound/fx_rates_{TONIGHT}.csv written.")
 
 
 if __name__ == "__main__":
