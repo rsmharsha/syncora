@@ -1,0 +1,9 @@
+# Streamlit settings for Syncora (streamlit run app.py)
+[theme]
+primaryColor = "#257de0"    # blue: primary buttons (Approve, Run) should not look like a red "danger" button
+
+[client]
+toolbarMode = "minimal"     # hide the developer menu / Deploy button
+
+[browser]
+gatherUsageStats = false

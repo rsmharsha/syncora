@@ -1,5 +1,6 @@
 # --- Secrets: never commit ---
 .env
+.streamlit/secrets.toml
 
 # --- Database: rebuilt any time with `python scripts/setup_db.py` ---
 *.db
