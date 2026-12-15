@@ -37,3 +37,6 @@ SEASONALITY = {
 FORECAST_MONTHS = 3        # moving average over the last 3 full calendar months
 REVIEW_PERIOD_DAYS = 7     # every location places orders once a week
 SAFETY_FACTOR = 0.5        # safety stock = 50% of the demand expected during the lead time
+
+# ---------------------------------------------------------------- retail (dealer view)
+DEAD_STOCK_DAYS = 90       # stock with no sale for this many days counts as dead stock
