@@ -17,6 +17,7 @@ INBOUND_DIR = ROOT / "data" / "inbound"        # where the nightly import job lo
 ARCHIVE_DIR = INBOUND_DIR / "archive"          # processed files are moved here
 OUTBOUND_DIR = ROOT / "data" / "outbound"      # files we send to the customer's ERP
 SAP_OUTBOX_DIR = ROOT / "data" / "sap_outbox"  # simulation only: files the customer's SAP has NOT sent yet
+BUG_REPORT_DIR = ROOT / "docs" / "bug_reports"  # engineering bug reports written after an approved escalation
 
 # ---------------------------------------------------------------- simulated clock
 # Syncora runs on a fixed "business date" so demos, tests and docs always
@@ -66,3 +67,9 @@ SLA_HOURS = {
     "P4": (24, 120),    # low: question, how-to, enhancement
 }
 SLA_AT_RISK = 0.25      # an open clock is "AT RISK" when less than 25% of its time is left
+
+# ---------------------------------------------------------------- AI investigation
+# The model comes from OPENAI_MODEL in .env; if it is not set the Agents SDK default is used.
+AI_MAX_TOOL_TURNS = 20     # investigator: max model turns (each turn may call tools)
+AI_SQL_MAX_ROWS = 50       # run_select_sql returns at most this many rows
+AI_SQL_TIMEOUT_SEC = 5     # ... and is interrupted after this many seconds
