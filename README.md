@@ -25,3 +25,5 @@ Built phase by phase. A full README with screenshots comes in the final phase.
   Run: `python -m syncora.retail`
 - [x] Phase 4 - Pricing (FX conversion, margin rules, competitor cap, ERP price export)  
   Run: `python -m syncora.pricing`
+- [x] Phase 5 - Nightly jobs (SAP file import + validation, planning, pricing, ERP export) with job_runs, app_logs and error codes  
+  Run: `python -m syncora.jobs`
