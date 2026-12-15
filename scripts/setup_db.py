@@ -56,7 +56,7 @@ def load_seed(conn: sqlite3.Connection) -> None:
 
 
 def reset_runtime_folders() -> None:
-    """Empty data/inbound (keep .gitkeep), copy tonight's files in, and clear data/outbound."""
+    """Empty data/inbound (keep .gitkeep), copy tonight's files in, clear data/outbound and the SAP outbox."""
     config.INBOUND_DIR.mkdir(parents=True, exist_ok=True)
     for item in config.INBOUND_DIR.iterdir():
         if item.name == ".gitkeep":
@@ -67,6 +67,7 @@ def reset_runtime_folders() -> None:
         print(f"  inbound file ready: data/inbound/{f.name}")
     shutil.rmtree(config.OUTBOUND_DIR, ignore_errors=True)
     config.OUTBOUND_DIR.mkdir(parents=True, exist_ok=True)
+    shutil.rmtree(config.SAP_OUTBOX_DIR, ignore_errors=True)   # files held back by failure scenario 2
 
 
 def main(run_nightly: bool = True) -> None:

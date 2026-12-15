@@ -18,6 +18,7 @@ venv/
 data/inbound/*
 !data/inbound/.gitkeep
 data/outbound/
+data/sap_outbox/
 
 # --- Editors / OS ---
 .vscode/
