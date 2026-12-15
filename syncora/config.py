@@ -32,3 +32,8 @@ SEASONALITY = {
     1: 1.00, 2: 1.05, 3: 1.15, 4: 1.15, 5: 1.10, 6: 0.75,
     7: 0.60, 8: 0.60, 9: 0.75, 10: 1.00, 11: 1.10, 12: 1.00,
 }
+
+# ---------------------------------------------------------------- inventory planning
+FORECAST_MONTHS = 3        # moving average over the last 3 full calendar months
+REVIEW_PERIOD_DAYS = 7     # every location places orders once a week
+SAFETY_FACTOR = 0.5        # safety stock = 50% of the demand expected during the lead time

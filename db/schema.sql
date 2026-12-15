@@ -102,6 +102,37 @@ CREATE TABLE exchange_rates (
 );
 
 -- ---------------------------------------------------------------------
+-- PLANNING OUTPUT  (rewritten by every planning run)
+-- ---------------------------------------------------------------------
+
+-- Forecast + suggested order per part per location, with every intermediate
+-- number stored so a support engineer can explain any suggestion line by line.
+CREATE TABLE recommendations (
+    part_id             TEXT NOT NULL,
+    location_id         TEXT NOT NULL,
+    location_type       TEXT NOT NULL,
+    order_from          TEXT,            -- parent location, or supplier_id for the central warehouse
+    business_date       TEXT NOT NULL,
+    data_as_of          TEXT,            -- latest sales date the forecast used (staleness check)
+    avg_monthly_sales   REAL,            -- 3-month moving average (dealers only)
+    seasonality_factor  REAL,            -- dealers only
+    monthly_forecast    REAL NOT NULL,   -- units per month
+    lead_time_days      INTEGER,
+    cover_demand        REAL,            -- demand over lead time + review period
+    safety_stock        REAL,
+    child_orders        INTEGER,         -- orders placed on this location by its children right now
+    on_hand             INTEGER,
+    on_order            INTEGER,
+    net_need            REAL,            -- before rounding; can be negative
+    pack_size           INTEGER,
+    suggested_qty       INTEGER NOT NULL,
+    note                TEXT,
+    run_id              INTEGER,         -- job_runs.run_id that produced it (NULL when run by hand)
+    created_at          TEXT NOT NULL,
+    PRIMARY KEY (part_id, location_id)
+);
+
+-- ---------------------------------------------------------------------
 -- OPERATIONS: jobs and logs
 -- ---------------------------------------------------------------------
 
