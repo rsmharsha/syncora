@@ -29,3 +29,5 @@ Built phase by phase. A full README with screenshots comes in the final phase.
   Run: `python -m syncora.jobs`
 - [x] Phase 6 - Failure scenarios (inject / reset six realistic incidents)  
   Run: `python scripts/scenario.py list | inject <1-6> | reset <1-6|all>`
+- [x] Phase 7 - Support tickets (P1-P4, SLA clocks with pause, status flow, a customer ticket per scenario)  
+  Run: `python -m syncora.tickets` or `python -m syncora.tickets TCK-1002`

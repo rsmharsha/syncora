@@ -5,6 +5,8 @@ inject() changes the data the way the real-world event would, then runs the
 nightly job - so the symptoms appear in job_runs, app_logs and the outputs,
 just like the customer would experience it the next morning.
 reset() rewinds the change and re-runs the nightly job.
+Injecting a scenario also raises the customer's support ticket (sample_tickets.py);
+resetting it by hand withdraws that ticket.
 
  #  Scenario                              Area       What the customer sees
  1  Duplicate sales file                  Inventory  forecast and orders double
@@ -22,11 +24,12 @@ from typing import Callable
 
 import pandas as pd
 
-from syncora import config, health
+from syncora import config, health, tickets
 from syncora.db import connect, query_df
 from syncora.inventory import forecast_months
 from syncora.jobs import run_nightly
 from syncora.masterdata import record_change, update_part
+from syncora.sample_tickets import SCENARIO_TICKETS
 
 YESTERDAY = (config.BUSINESS_DATE - timedelta(days=1)).isoformat()
 WINDOW_START = forecast_months(config.BUSINESS_DATE)[0].start_time.date().isoformat()
@@ -232,17 +235,23 @@ def status() -> pd.DataFrame:
 
 
 def inject(scenario_id: int) -> str:
+    """Break it, then the customer notices and raises a ticket."""
     s = SCENARIOS[scenario_id]
     if s.is_active():
         return f"Scenario {s.id} ({s.title}) is already active."
-    return s.inject()
+    message = s.inject()
+    ticket = SCENARIO_TICKETS[s.id]
+    ticket_id = tickets.create_ticket(**ticket, scenario_id=s.id)
+    return f"{message}\nCustomer raised {ticket_id} [{ticket['priority']}]: {ticket['subject']}"
 
 
 def reset(scenario_id: int) -> str:
     s = SCENARIOS[scenario_id]
     if not s.is_active():
         return f"Scenario {s.id} ({s.title}) is not active - nothing to reset."
-    return s.reset()
+    message = s.reset()
+    withdrawn = tickets.withdraw_scenario_tickets(s.id)
+    return message + (f" Withdrew ticket(s) {', '.join(withdrawn)}." if withdrawn else "")
 
 
 def reset_all() -> list[str]:

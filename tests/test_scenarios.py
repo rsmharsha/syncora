@@ -18,7 +18,11 @@ def test_inject_and_reset(fresh_db, scenario_id):
     assert s.is_active()
     codes = set(query_df("SELECT error_code FROM app_logs").error_code.dropna())
     assert EXPECTED_CODE[scenario_id] in codes
+    ticket = query_df("SELECT status FROM tickets WHERE scenario_id = ?", (scenario_id,))
+    assert list(ticket.status) == ["New"]           # the customer raised exactly one ticket
 
     scenarios.reset(scenario_id)
     assert not s.is_active()
     assert not scenarios.status().active.any()      # nothing else was left broken
+    ticket = query_df("SELECT status FROM tickets WHERE scenario_id = ?", (scenario_id,))
+    assert list(ticket.status) == ["Closed"]        # withdrawn, since the problem is gone
