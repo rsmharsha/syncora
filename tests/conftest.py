@@ -15,5 +15,5 @@ def fresh_db(tmp_path, monkeypatch):
     monkeypatch.setattr(config, "INBOUND_DIR", tmp_path / "inbound")
     monkeypatch.setattr(config, "ARCHIVE_DIR", tmp_path / "inbound" / "archive")
     monkeypatch.setattr(config, "OUTBOUND_DIR", tmp_path / "outbound")
-    setup_db.main()
+    setup_db.main(run_nightly=False)   # tests decide themselves when jobs run
     return tmp_path

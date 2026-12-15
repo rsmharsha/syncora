@@ -7,6 +7,8 @@ Steps:
   2. Load the seed CSVs from data/seed/
   3. Reset the runtime folders: copy "tonight's" files from data/seed/inbound/
      into data/inbound/ (as if SAP had just dropped them) and clear old exports.
+  4. Run the first nightly job (import -> planning -> pricing -> ERP export),
+     so the app opens with forecasts, prices and job history ready.
 
 Safe to run as often as you like - it always returns to the same clean state.
 """
@@ -67,7 +69,7 @@ def reset_runtime_folders() -> None:
     config.OUTBOUND_DIR.mkdir(parents=True, exist_ok=True)
 
 
-def main() -> None:
+def main(run_nightly: bool = True) -> None:
     config.DB_PATH.parent.mkdir(parents=True, exist_ok=True)
     print(f"Rebuilding {config.DB_PATH}")
     conn = sqlite3.connect(config.DB_PATH)
@@ -79,6 +81,12 @@ def main() -> None:
     finally:
         conn.close()
     reset_runtime_folders()
+
+    if run_nightly:
+        from syncora.jobs import run_nightly as nightly   # imported here: needs the DB to exist
+        print(f"Running the first nightly job for business date {config.BUSINESS_DATE} ...")
+        for job, status in nightly().items():
+            print(f"  {job:<14} {status}")
     print("Done.")
 
 
