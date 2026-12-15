@@ -18,7 +18,7 @@ from datetime import date, datetime, timedelta
 
 import pandas as pd
 
-from syncora import config
+from syncora import config, health
 from syncora.db import connect, query_df
 from syncora.inventory import run_planning
 from syncora.logs import JobRun
@@ -27,9 +27,6 @@ from syncora.pricing import erp_export_status, export_erp_prices, run_pricing
 SALES_COLUMNS = ["sale_date", "location_id", "part_id", "qty"]
 FX_COLUMNS = ["rate_date", "currency", "inr_per_unit"]
 FX_CURRENCIES = {"GBP", "EUR"}
-FX_JUMP_LIMIT = 0.10        # warn if a rate moves more than 10% from the previous rate
-BIG_ORDER_FACTOR = 3        # warn if a dealer order is more than 3x its monthly forecast
-FORECAST_JUMP_LIMIT = 0.50  # warn if total dealer forecast moves more than 50% between runs
 
 
 # =================================================================== validation (pure functions)
@@ -179,15 +176,14 @@ def import_files(job: JobRun, business_date: date) -> None:
         _archive(path)
 
     # Freshness check: the nightly run for 1 Dec must have sales up to 30 Nov.
-    expected = (business_date - timedelta(days=1)).isoformat()
-    latest = query_df("SELECT MAX(sale_date) AS d FROM sales").d[0]
-    if latest is None or latest < expected:
+    fresh = health.sales_freshness(business_date)
+    if fresh["stale"]:
         job.error("IMP-002",
-                  f"No sales data for {expected}: expected file sales_{expected}.csv was not received. "
-                  f"Latest sales date in Syncora is {latest}.",
-                  expected_file=f"sales_{expected}.csv", latest_sales_date=latest)
+                  f"No sales data for {fresh['expected']}: expected file(s) {', '.join(fresh['missing_files'])} "
+                  f"not received. Latest sales date in Syncora is {fresh['latest']}.",
+                  missing_files=fresh["missing_files"], latest_sales_date=fresh["latest"])
     else:
-        job.info(f"Sales data is current up to {latest}")
+        job.info(f"Sales data is current up to {fresh['latest']}")
 
 
 # =================================================================== job 2: planning
@@ -208,15 +204,12 @@ def planning(job: JobRun, business_date: date) -> None:
                             f"suggested orders may be out of date", data_as_of=data_as_of, expected=expected)
 
     # PLN-002: an active part nobody seems to sell
-    active = dealers[dealers.note.isna()]
-    totals = active.groupby("part_id").monthly_forecast.sum()
-    for part_id in totals[totals == 0].index:
+    for part_id in health.zero_forecast_parts():
         job.warn("PLN-002", f"{part_id} has zero forecast at every dealer - no sales history found "
                             f"(new part? check supersession / replaced_by)", part_id=part_id)
 
     # PLN-003: an order far bigger than the demand it is supposed to cover
-    big = dealers[dealers.suggested_qty > BIG_ORDER_FACTOR * dealers.monthly_forecast.clip(lower=1)]
-    for r in big.itertuples():
+    for r in health.oversized_orders().itertuples():
         job.warn("PLN-003", f"{r.part_id} at {r.location_id}: suggested order {r.suggested_qty} is "
                             f"{r.suggested_qty / max(r.monthly_forecast, 1):.0f}x the monthly forecast "
                             f"{r.monthly_forecast:.1f} (pack size {r.pack_size})",
@@ -225,7 +218,7 @@ def planning(job: JobRun, business_date: date) -> None:
 
     # PLN-004: the whole forecast jumped compared with the previous run
     new_total = dealers.monthly_forecast.sum()
-    if previous_total and abs(new_total - previous_total) / previous_total > FORECAST_JUMP_LIMIT:
+    if previous_total and abs(new_total - previous_total) / previous_total > config.FORECAST_JUMP_LIMIT:
         job.warn("PLN-004", f"Total dealer forecast changed from {previous_total:.0f} to {new_total:.0f} "
                             f"({(new_total - previous_total) / previous_total:+.0%}) since the previous run",
                  previous_total=round(previous_total, 1), new_total=round(new_total, 1))
@@ -236,27 +229,13 @@ def planning(job: JobRun, business_date: date) -> None:
 
 # =================================================================== job 3: pricing
 
-def _check_fx_jumps(job: JobRun, business_date: date) -> None:
-    """PRC-002: compare each currency's latest rate with the rate before it."""
-    for currency in sorted(FX_CURRENCIES):
-        rates = query_df(
-            "SELECT rate_date, inr_per_unit, source_file FROM exchange_rates "
-            "WHERE currency = ? AND rate_date <= ? ORDER BY rate_date DESC LIMIT 2",
-            (currency, business_date.isoformat()),
-        )
-        if len(rates) < 2:
-            continue
-        new, old = rates.iloc[0], rates.iloc[1]
-        change = (new.inr_per_unit - old.inr_per_unit) / old.inr_per_unit
-        if abs(change) > FX_JUMP_LIMIT:
-            job.warn("PRC-002", f"{currency} rate changed from {old.inr_per_unit} ({old.rate_date}) to "
-                                f"{new.inr_per_unit} ({new.rate_date}), {change:+.1%} - please verify",
-                     currency=currency, old_rate=old.inr_per_unit, new_rate=new.inr_per_unit,
-                     new_rate_date=new.rate_date, source_file=new.source_file)
-
-
 def pricing(job: JobRun, business_date: date) -> None:
-    _check_fx_jumps(job, business_date)
+    # PRC-002: a rate that moved suspiciously far is used, but flagged loudly
+    for r in health.fx_jumps(business_date).itertuples():
+        job.warn("PRC-002", f"{r.currency} rate changed from {r.old_rate} ({r.old_date}) to "
+                            f"{r.new_rate} ({r.new_date}), {r.change_pct:+.1f}% - please verify",
+                 currency=r.currency, old_rate=r.old_rate, new_rate=r.new_rate,
+                 new_rate_date=r.new_date, source_file=r.source_file)
     prices = run_pricing(business_date, run_id=job.run_id)
     for r in prices[prices.status != "OK"].itertuples():
         job.error(r.error_code, f"{r.part_id}: no {r.currency} exchange rate on or before {business_date} "

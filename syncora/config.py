@@ -16,6 +16,7 @@ SEED_INBOUND_DIR = SEED_DIR / "inbound"        # files "SAP drops tonight" (copi
 INBOUND_DIR = ROOT / "data" / "inbound"        # where the nightly import job looks for files
 ARCHIVE_DIR = INBOUND_DIR / "archive"          # processed files are moved here
 OUTBOUND_DIR = ROOT / "data" / "outbound"      # files we send to the customer's ERP
+SAP_OUTBOX_DIR = ROOT / "data" / "sap_outbox"  # simulation only: files the customer's SAP has NOT sent yet
 
 # ---------------------------------------------------------------- simulated clock
 # Syncora runs on a fixed "business date" so demos, tests and docs always
@@ -46,3 +47,8 @@ ERP_EXPORT_FILE = "erp_price_export.csv"   # written to OUTBOUND_DIR, picked up 
 # The customer's legacy ERP interface spec says "plain ASCII text". Known limitation:
 # the export does not transliterate non-ASCII characters (see failure scenario 6).
 ERP_EXPORT_ENCODING = "ascii"
+
+# ---------------------------------------------------------------- data health check thresholds
+BIG_ORDER_FACTOR = 3          # a dealer order > 3x its monthly forecast is suspicious (PLN-003)
+FX_JUMP_LIMIT = 0.10          # an exchange rate moving > 10% from the previous rate is suspicious (PRC-002)
+FORECAST_JUMP_LIMIT = 0.50    # total dealer forecast moving > 50% between runs is suspicious (PLN-004)
