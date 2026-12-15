@@ -85,14 +85,20 @@ def inject_missing_file() -> str:
     return f"SAP never sent sales_{YESTERDAY}.csv ({len(rows)} rows, incl. a 60-unit fleet order in Delhi)."
 
 
-def resend_missing_files() -> str:
-    """The customer re-sends the files stuck in SAP: move them to the inbound folder and run the nightly job."""
+def deliver_sap_outbox() -> list[str]:
+    """Simulates the customer re-sending the files stuck in SAP: move them to the inbound folder."""
     files = sorted(config.SAP_OUTBOX_DIR.glob("*.csv")) if config.SAP_OUTBOX_DIR.exists() else []
     config.INBOUND_DIR.mkdir(parents=True, exist_ok=True)
     for f in files:
         f.replace(config.INBOUND_DIR / f.name)
+    return [f.name for f in files]
+
+
+def resend_missing_files() -> str:
+    """Reset for scenario 2 (also what the approved fix does): re-send the files, run the nightly job."""
+    names = deliver_sap_outbox()
     run_nightly()
-    return f"Re-sent {len(files)} file(s): {', '.join(f.name for f in files) or 'none'}."
+    return f"Re-sent {len(names)} file(s): {', '.join(names) or 'none'}."
 
 
 # =================================================================== 3. wrong pack size
