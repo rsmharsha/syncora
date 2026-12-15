@@ -90,7 +90,13 @@ def plan(business_date: date = config.BUSINESS_DATE) -> pd.DataFrame:
     parts = query_df("SELECT * FROM parts")
     locations = query_df("SELECT * FROM locations")
     sales = query_df("SELECT sale_date, location_id, part_id, qty FROM sales")
-    stock = query_df("SELECT * FROM stock").set_index(["part_id", "location_id"])
+    own_stock = query_df("SELECT * FROM stock")
+
+    # Stock of a superseded part is still sellable, so it counts towards its replacement part.
+    final_part = supersession_map(parts)
+    own_stock["plan_part"] = own_stock.part_id.map(final_part).fillna(own_stock.part_id)
+    plan_stock = own_stock.groupby(["plan_part", "location_id"])[["on_hand", "on_order"]].sum()
+    own_stock = own_stock.set_index(["part_id", "location_id"])
 
     avg_sales = dealer_average_sales(sales, parts, business_date)
     factor = seasonality_factor(business_date)
@@ -107,6 +113,8 @@ def plan(business_date: date = config.BUSINESS_DATE) -> pd.DataFrame:
                     "business_date": business_date.isoformat(), "data_as_of": data_as_of,
                     "pack_size": int(part.pack_size), "created_at": now, "note": None,
                 }
+                # Superseded parts show their own stock; active parts include stock of parts they replace.
+                stock = own_stock if pd.notna(part.replaced_by) else plan_stock
                 on_hand, on_order = 0, 0
                 if (part.part_id, loc.location_id) in stock.index:
                     on_hand = int(stock.loc[(part.part_id, loc.location_id), "on_hand"])
