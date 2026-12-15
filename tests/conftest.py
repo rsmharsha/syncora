@@ -16,5 +16,6 @@ def fresh_db(tmp_path, monkeypatch):
     monkeypatch.setattr(config, "ARCHIVE_DIR", tmp_path / "inbound" / "archive")
     monkeypatch.setattr(config, "OUTBOUND_DIR", tmp_path / "outbound")
     monkeypatch.setattr(config, "SAP_OUTBOX_DIR", tmp_path / "sap_outbox")
+    monkeypatch.setattr(config, "BUG_REPORT_DIR", tmp_path / "bug_reports")
     setup_db.main(run_nightly=False)   # tests decide themselves when jobs run
     return tmp_path
