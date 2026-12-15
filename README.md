@@ -27,3 +27,5 @@ Built phase by phase. A full README with screenshots comes in the final phase.
   Run: `python -m syncora.pricing`
 - [x] Phase 5 - Nightly jobs (SAP file import + validation, planning, pricing, ERP export) with job_runs, app_logs and error codes  
   Run: `python -m syncora.jobs`
+- [x] Phase 6 - Failure scenarios (inject / reset six realistic incidents)  
+  Run: `python scripts/scenario.py list | inject <1-6> | reset <1-6|all>`

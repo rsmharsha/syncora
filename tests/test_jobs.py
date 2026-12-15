@@ -2,7 +2,7 @@
 from datetime import date
 
 from syncora import config
-from syncora.db import query_df
+from syncora.db import connect, query_df
 from syncora.jobs import run_job, run_nightly, validate_sales_row
 
 PARTS, DEALERS, BD = {"FLT-OIL-001"}, {"DLR-DELHI"}, date(2026, 12, 1)
@@ -23,7 +23,7 @@ def test_nightly_happy_path(fresh_db):
     assert set(results.values()) == {"SUCCESS"}
     assert query_df("SELECT MAX(sale_date) AS d FROM sales").d[0] == "2026-11-30"
     assert list(config.INBOUND_DIR.glob("*.csv")) == []                 # files were archived
-    assert len(list(config.ARCHIVE_DIR.glob("*.csv"))) == 2
+    assert len(list(config.ARCHIVE_DIR.glob("*.csv"))) == 1   # tonight's FX file
     assert (config.OUTBOUND_DIR / config.ERP_EXPORT_FILE).exists()
 
 
@@ -44,7 +44,8 @@ def test_bad_rows_rejected_and_duplicates_flagged(fresh_db):
 
 
 def test_missing_sales_file_gives_stale_forecast(fresh_db):
-    (config.INBOUND_DIR / "sales_2026-11-30.csv").unlink()   # SAP never sent it
+    with connect() as conn:   # SAP never sent yesterday's file
+        conn.execute("DELETE FROM sales WHERE sale_date = '2026-11-30'")
     results = run_nightly()
     assert results["import_files"] == "FAILED"
     assert results["planning"] == "WARNING"
